@@ -70,22 +70,29 @@ class MainActivity : ComponentActivity() {
                 val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
                 if (Build.VERSION.SDK_INT >= 33) params.setPackageSource(PackageInstaller.PACKAGE_SOURCE_LOCAL_FILE)
                 val sessionId = installer.createSession(params)
-                installer.openSession(sessionId).use { session ->
-                    if (name.endsWith(".apk", true)) {
-                        archive.inputStream().use { input -> session.openWrite("base.apk", 0, archive.length()).use { output -> input.copyTo(output); session.fsync(output) } }
-                    } else {
-                        ZipFile(archive).use { zip ->
-                            apks.forEachIndexed { index, entry ->
-                                val outputName = if (index == 0) "base.apk" else "split$index.apk"
-                                zip.getInputStream(entry).use { input ->
-                                    session.openWrite(outputName, 0, entry.size).use { output -> input.copyTo(output); session.fsync(output) }
+                try {
+                    installer.openSession(sessionId).use { session ->
+                        if (name.endsWith(".apk", true)) {
+                            archive.inputStream().use { input -> session.openWrite("base.apk", 0, archive.length()).use { output -> input.copyTo(output); session.fsync(output) } }
+                        } else {
+                            ZipFile(archive).use { zip ->
+                                apks.forEachIndexed { index, entry ->
+                                    val outputName = if (index == 0) "base.apk" else "split$index.apk"
+                                    zip.getInputStream(entry).use { input ->
+                                        session.openWrite(outputName, 0, entry.size).use { output -> input.copyTo(output); session.fsync(output) }
+                                    }
                                 }
                             }
                         }
+                        val intent = Intent(this@MainActivity, InstallResultReceiver::class.java).setAction("$packageName.INSTALL_RESULT")
+                        val pending = PendingIntent.getBroadcast(this@MainActivity, sessionId, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
+                        session.commit(pending.intentSender)
                     }
-                    val intent = Intent(this@MainActivity, InstallResultReceiver::class.java).setAction("$packageName.INSTALL_RESULT")
-                    val pending = PendingIntent.getBroadcast(this@MainActivity, sessionId, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
-                    session.commit(pending.intentSender)
+                } catch (e: Exception) {
+                    installer.abandonSession(sessionId)
+                    throw e
+                } finally {
+                    archive.delete()
                 }
                 report = "Session envoyée à Android. En attente du résultat…"
             } catch (e: Exception) {
@@ -97,18 +104,37 @@ class MainActivity : ComponentActivity() {
 
     private fun copyToCache(uri: Uri): File {
         val target = File(cacheDir, "package-${System.nanoTime()}.zip")
-        contentResolver.openInputStream(uri)?.use { input -> target.outputStream().use(input::copyTo) }
-            ?: error("Impossible de lire le fichier choisi.")
-        return target
+        try {
+            contentResolver.openInputStream(uri)?.use { input ->
+                target.outputStream().use { output ->
+                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                    var total = 0L
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        require(total <= MAX_PACKAGE_BYTES) { "Fichier trop volumineux (limite de sécurité : 1 Gio)." }
+                        output.write(buffer, 0, count)
+                    }
+                }
+            } ?: error("Impossible de lire le fichier choisi.")
+            return target
+        } catch (e: Exception) {
+            target.delete()
+            throw e
+        }
     }
 
     private fun readApks(file: File, name: String): List<java.util.zip.ZipEntry> {
-        require(name.endsWith(".xapk", true) || name.endsWith(".apks", true) || name.endsWith(".zip", true)) {
-            "Format non pris en charge. Formats reconnus : APK, XAPK et APKS."
+        require(name.endsWith(".xapk", true) || name.endsWith(".apks", true) || name.endsWith(".apkm", true) || name.endsWith(".zip", true)) {
+            "Format non pris en charge. Formats reconnus : APK, XAPK, APKS et APKM."
         }
         ZipFile(file).use { zip ->
             val all = zip.entries().asSequence().filter { !it.isDirectory && it.name.endsWith(".apk", true) }.toList()
             require(all.isNotEmpty()) { "Archive sans APK." }
+            require(all.size <= 100) { "Archive contenant trop de fichiers APK (maximum : 100)." }
+            require(all.all { it.size in 1..MAX_PACKAGE_BYTES }) { "Archive contenant un APK vide ou trop volumineux." }
+            require(all.sumOf { it.size } <= MAX_PACKAGE_BYTES) { "La taille totale des APK dépasse la limite de sécurité de 1 Gio." }
             val base = all.find { it.name.substringAfterLast('/').equals("base.apk", true) }
                 ?: all.find { it.name.substringAfterLast('/').startsWith("base-", true) } ?: all.first()
             return listOf(base) + all.filter { it != base }
@@ -116,22 +142,45 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private const val MAX_PACKAGE_BYTES = 1024L * 1024L * 1024L
+
 @Composable
 private fun Screen(file: String?, report: String, busy: Boolean, pick: () -> Unit, install: () -> Unit, settings: () -> Unit) {
     var show by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text("InstallScope", style = MaterialTheme.typography.headlineLarge)
-        Text("Installez des paquets Android et lisez le résultat détaillé fourni par le système.")
-        Button(onClick = pick, modifier = Modifier.fillMaxWidth()) { Text("Choisir un fichier") }
-        Text(file ?: "Aucun fichier sélectionné")
-        Button(onClick = install, enabled = file != null && !busy, modifier = Modifier.fillMaxWidth()) { Text(if (busy) "Installation…" else "Analyser et installer") }
-        OutlinedButton(onClick = { show = true }, modifier = Modifier.fillMaxWidth()) { Text("Autoriser les installations") }
-        Text("Résultat", style = MaterialTheme.typography.titleLarge)
-        Surface(tonalElevation = 2.dp, modifier = Modifier.fillMaxWidth()) { Text(report, Modifier.padding(16.dp)) }
-        Text("Android garde le contrôle de l’installation. InstallScope affiche le code et le message renvoyés par PackageInstaller.", style = MaterialTheme.typography.bodySmall)
+    val colors = darkColorScheme(
+        primary = androidx.compose.ui.graphics.Color(0xFFB4C5FF),
+        onPrimary = androidx.compose.ui.graphics.Color(0xFF172B60),
+        background = androidx.compose.ui.graphics.Color(0xFF0E1118),
+        surface = androidx.compose.ui.graphics.Color(0xFF191E28),
+        surfaceVariant = androidx.compose.ui.graphics.Color(0xFF252C3A),
+        secondary = androidx.compose.ui.graphics.Color(0xFF87D6C1)
+    )
+    MaterialTheme(colorScheme = colors) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp, vertical = 30.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        Text("INSTALLSCOPE", style = MaterialTheme.typography.labelLarge, color = colors.secondary)
+        Text("Installez en toute clarté.", style = MaterialTheme.typography.headlineMedium)
+        Text("APK et paquets fractionnés, avec les diagnostics détaillés d’Android.", style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
+        Surface(shape = MaterialTheme.shapes.extraLarge, color = colors.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("FICHIER À INSTALLER", style = MaterialTheme.typography.labelMedium, color = colors.secondary)
+                Text(file ?: "Aucun fichier sélectionné", style = MaterialTheme.typography.titleMedium)
+                Text("APK · XAPK · APKS · APKM", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+                OutlinedButton(onClick = pick, modifier = Modifier.fillMaxWidth()) { Text("Choisir un fichier") }
+            }
+        }
+        Button(onClick = install, enabled = file != null && !busy, modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
+            Text(if (busy) "Installation en cours…" else "Analyser et installer", modifier = Modifier.padding(vertical = 5.dp))
+        }
+        OutlinedButton(onClick = { show = true }, modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) { Text("Gérer l’autorisation Android") }
+        Text("DIAGNOSTIC", style = MaterialTheme.typography.labelLarge, color = colors.secondary)
+        Surface(shape = MaterialTheme.shapes.large, color = colors.surface, modifier = Modifier.fillMaxWidth()) {
+            Text(report, Modifier.padding(18.dp), style = MaterialTheme.typography.bodyMedium)
+        }
+        Text("Stockage limité au fichier choisi. Android vérifie les signatures, la compatibilité et demande votre confirmation.", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
         if (show) AlertDialog(onDismissRequest = { show = false }, title = { Text("Autorisation Android") },
             text = { Text("L’autorisation d’installer des applications doit être accordée dans les paramètres système.") },
             confirmButton = { TextButton(onClick = { show = false; settings() }) { Text("Ouvrir les paramètres") } })
+    }
     }
 }
 

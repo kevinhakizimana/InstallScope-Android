@@ -5,9 +5,13 @@ InstallScope is an open source Android package installer written in Kotlin. It s
 ## Supported inputs
 
 - `.apk` package files
-- `.xapk` and `.apks` ZIP archives containing APK files
+- `.xapk`, `.apks`, and `.apkm` ZIP archives containing APK files
 
-For split packages the archive must include the base APK and all required splits for the device. InstallScope cannot bypass Android's package signature, compatibility, user consent, device policy, or Play Protect checks. It cannot truthfully promise support for every file format: formats without a public, documented APK container layout are not installable by this app.
+For split packages the archive must include the base APK and all required splits for the device. The current archive reader stages every APK it finds; archives containing multiple device variants may therefore fail with Android's exact incompatibility or conflict reason. XAPK OBB expansion files are not copied to shared storage. InstallScope cannot bypass Android's package signature, compatibility, user consent, device policy, or Play Protect checks. It cannot truthfully promise support for every file format: formats without a public, documented APK container layout are not installable by this app.
+
+## Storage and permissions
+
+InstallScope requests only `REQUEST_INSTALL_PACKAGES`, which Android requires for a user initiated package install. The user grants it per-app in system settings. File selection uses Android's Storage Access Framework; there is no broad storage permission and the app reads only the file the user selects. A temporary copy is kept in the app cache, capped at 1 GiB, and deleted after staging.
 
 ## Build
 
