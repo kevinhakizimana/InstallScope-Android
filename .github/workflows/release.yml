@@ -24,7 +24,7 @@ jobs:
         run: unzip -q InstallScope-source.zip -d project
       - name: Build APK
         run: gradle -p project --no-daemon assembleDebug
-      - name: Publish release
+      - name: Attach APK to the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "${GITHUB_REF_NAME}" project/app/build/outputs/apk/debug/app-debug.apk --generate-notes --prerelease
+        run: gh release upload "${GITHUB_REF_NAME}" project/app/build/outputs/apk/debug/app-debug.apk --clobber
