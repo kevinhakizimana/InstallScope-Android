@@ -56,7 +56,7 @@ class MainActivity : ComponentActivity() {
 
     private fun install(uri: Uri) {
         if (Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
-            report = "Autorisez InstallScope à installer des applications dans les paramètres Android, puis réessayez."
+            report = "Autorisez APK King à installer des applications dans les paramètres Android, puis réessayez."
             openSettings(); return
         }
         busy = true; report = "Analyse de l’archive…"
@@ -147,29 +147,36 @@ private const val MAX_PACKAGE_BYTES = 1024L * 1024L * 1024L
 @Composable
 private fun Screen(file: String?, report: String, busy: Boolean, pick: () -> Unit, install: () -> Unit, settings: () -> Unit) {
     var show by remember { mutableStateOf(false) }
-    val colors = darkColorScheme(
-        primary = androidx.compose.ui.graphics.Color(0xFFB4C5FF),
-        onPrimary = androidx.compose.ui.graphics.Color(0xFF172B60),
-        background = androidx.compose.ui.graphics.Color(0xFF0E1118),
-        surface = androidx.compose.ui.graphics.Color(0xFF191E28),
-        surfaceVariant = androidx.compose.ui.graphics.Color(0xFF252C3A),
-        secondary = androidx.compose.ui.graphics.Color(0xFF87D6C1)
+    val colors = lightColorScheme(
+        primary = androidx.compose.ui.graphics.Color(0xFFE85D20),
+        onPrimary = androidx.compose.ui.graphics.Color(0xFFFFFFFF),
+        background = androidx.compose.ui.graphics.Color(0xFFFFF9F5),
+        surface = androidx.compose.ui.graphics.Color(0xFFFFFFFF),
+        surfaceVariant = androidx.compose.ui.graphics.Color(0xFFFFEBDD),
+        secondary = androidx.compose.ui.graphics.Color(0xFF9A3510),
+        onBackground = androidx.compose.ui.graphics.Color(0xFF251B16),
+        onSurface = androidx.compose.ui.graphics.Color(0xFF251B16),
+        onSurfaceVariant = androidx.compose.ui.graphics.Color(0xFF76645A)
     )
     MaterialTheme(colorScheme = colors) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp, vertical = 30.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        Text("INSTALLSCOPE", style = MaterialTheme.typography.labelLarge, color = colors.secondary)
-        Text("Installez en toute clarté.", style = MaterialTheme.typography.headlineMedium)
-        Text("APK et paquets fractionnés, avec les diagnostics détaillés d’Android.", style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("APK KING", style = MaterialTheme.typography.labelLarge, color = colors.secondary)
+            TextButton(onClick = { show = true }) { Text("⚙ Paramètres") }
+        }
+        Text("APK King", style = MaterialTheme.typography.headlineLarge)
+        Text("All APK Installer", style = MaterialTheme.typography.titleLarge, color = colors.primary)
+        Text("Choisissez un fichier et consultez les détails avant l’installation.", style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
         Surface(shape = MaterialTheme.shapes.extraLarge, color = colors.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("FICHIER À INSTALLER", style = MaterialTheme.typography.labelMedium, color = colors.secondary)
-                Text(file ?: "Aucun fichier sélectionné", style = MaterialTheme.typography.titleMedium)
+                Text("INSTALLER UNE APPLICATION", style = MaterialTheme.typography.labelMedium, color = colors.secondary)
+                Text(file ?: "Parcourir les fichiers", style = MaterialTheme.typography.titleMedium)
                 Text("APK · XAPK · APKS · APKM", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
-                OutlinedButton(onClick = pick, modifier = Modifier.fillMaxWidth()) { Text("Choisir un fichier") }
+                Button(onClick = pick, modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) { Text("Parcourir les fichiers") }
             }
         }
         Button(onClick = install, enabled = file != null && !busy, modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
-            Text(if (busy) "Installation en cours…" else "Analyser et installer", modifier = Modifier.padding(vertical = 5.dp))
+            Text(if (busy) "Installation en cours…" else "Installer", modifier = Modifier.padding(vertical = 5.dp))
         }
         OutlinedButton(onClick = { show = true }, modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) { Text("Gérer l’autorisation Android") }
         Text("DIAGNOSTIC", style = MaterialTheme.typography.labelLarge, color = colors.secondary)

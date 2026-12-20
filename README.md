@@ -1,32 +1,17 @@
-# InstallScope
+# APK King All APK Installer
 
-InstallScope is an open source Android package installer written in Kotlin. It stages APKs through Android's public `PackageInstaller` API and shows the status code and message returned by Android, including conflict, invalid package, incompatible device, storage, and blocked-install failures.
-
-## Supported inputs
-
-- `.apk` package files
-- `.xapk`, `.apks`, and `.apkm` ZIP archives containing APK files
-
-For split packages the archive must include the base APK and all required splits for the device. The current archive reader stages every APK it finds; archives containing multiple device variants may therefore fail with Android's exact incompatibility or conflict reason. XAPK OBB expansion files are not copied to shared storage. InstallScope cannot bypass Android's package signature, compatibility, user consent, device policy, or Play Protect checks. It cannot truthfully promise support for every file format: formats without a public, documented APK container layout are not installable by this app.
+APK King is an open-source Android app written in Kotlin. It stages APK files and APKs found in XAPK, APKS, APKM, or ZIP archives through Android's `PackageInstaller`, then reports Android's install status and system message.
 
 ## Storage and permissions
 
-InstallScope requests only `REQUEST_INSTALL_PACKAGES`, which Android requires for a user initiated package install. The user grants it per-app in system settings. File selection uses Android's Storage Access Framework; there is no broad storage permission and the app reads only the file the user selects. A temporary copy is kept in the app cache, capped at 1 GiB, and deleted after staging.
+APK King uses Android's Storage Access Framework to read only the file selected by the user. It does not request broad storage access. `REQUEST_INSTALL_PACKAGES` is required to hand an install to Android; the user controls this permission in system settings. Android keeps responsibility for signature checks, compatibility, confirmation, device policy, and Play Protect.
+
+## Supported files and limitations
+
+APK files and ZIP-based XAPK, APKS, and APKM archives containing APKs are supported. XAPK OBB data is not installed. The installer stages APK entries in an archive, so archives containing multiple device variants or unrelated packages can fail validation in Android. Diagnostics include the platform status code and message.
 
 ## Build
 
-Install Android Studio or the Android SDK, JDK 17, and Android SDK Platform 36. Then run:
+Requires JDK 17, Gradle 8.13, and Android SDK Platform 36. Run `gradle assembleDebug`.
 
-```sh
-gradle assembleDebug
-```
-
-The APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
-
-## Developer
-
-Kevin Hakizimana
-
-## License
-
-MIT. See [LICENSE](LICENSE).
+Developer: Kevin Hakizimana · License: MIT
