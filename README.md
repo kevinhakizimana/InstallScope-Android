@@ -1,21 +1,28 @@
-# InstallScope Android
+# InstallScope
 
-InstallScope is an open-source Kotlin Android installer for APK, XAPK, APKS, and APKM packages. It uses Android PackageInstaller and displays status codes and system messages returned by Android.
+InstallScope is an open source Android package installer written in Kotlin. It stages APKs through Android's public `PackageInstaller` API and shows the status code and message returned by Android, including conflict, invalid package, incompatible device, storage, and blocked-install failures.
 
-## Source
+## Supported inputs
 
-Download the [corrected rc.3 source archive](InstallScope-source-v0.1.0-rc3.zip) and extract it to open the project in Android Studio. The [MIT license](InstallScope-source-v0.1.0-rc3.zip) is included.
+- `.apk` package files
+- `.xapk` and `.apks` ZIP archives containing APK files
 
-## Storage and permissions
-
-The app uses Android’s Storage Access Framework to read only the file you select. It does not request broad storage access. `REQUEST_INSTALL_PACKAGES` is required for installation requests and is granted by the user in Android system settings. A temporary copy is stored in private cache and deleted after APK staging.
-
-## Supported package files
-
-APK files and ZIP-based XAPK, APKS, and APKM archives containing APKs. Android remains responsible for signature checks, compatibility, user consent, device policy, and Play Protect. XAPK OBB files are not installed; archives with multiple device variants may fail because all included APKs are staged.
+For split packages the archive must include the base APK and all required splits for the device. InstallScope cannot bypass Android's package signature, compatibility, user consent, device policy, or Play Protect checks. It cannot truthfully promise support for every file format: formats without a public, documented APK container layout are not installable by this app.
 
 ## Build
 
-The release workflow builds with JDK 17, Gradle 8.13, and Android SDK Platform 36. The rc.3 debug-signed APK is available on the [releases page](https://github.com/kevinhakizimana/InstallScope-Android/releases). This preview has not been tested on physical devices.
+Install Android Studio or the Android SDK, JDK 17, and Android SDK Platform 36. Then run:
 
-Developer: Kevin Hakizimana · License: MIT
+```sh
+gradle assembleDebug
+```
+
+The APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
+
+## Developer
+
+Kevin Hakizimana
+
+## License
+
+MIT. See [LICENSE](LICENSE).

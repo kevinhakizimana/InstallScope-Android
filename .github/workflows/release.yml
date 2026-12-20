@@ -1,8 +1,7 @@
-name: Build and publish InstallScope
+name: Build and publish release
 on:
   push:
-    tags:
-      - "v*"
+    tags: ["v*.*.*"]
 permissions:
   contents: write
 jobs:
@@ -13,18 +12,13 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "8.13"
-      - uses: android-actions/setup-android@v4
-        with:
-          packages: "platforms;android-36 build-tools;36.0.0"
-      - name: Extract corrected source
-        run: unzip -q InstallScope-source-v0.1.0-rc3.zip -d project
-      - name: Build APK
-        run: gradle -p project --no-daemon assembleDebug
-      - name: Attach APK to the release
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - name: Install Android SDK Platform 36
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - name: Build installable APK
+        run: gradle --no-daemon assembleDebug
+      - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "${GITHUB_REF_NAME}" project/app/build/outputs/apk/debug/app-debug.apk --clobber
+        run: gh release create "${GITHUB_REF_NAME}" app/build/outputs/apk/debug/app-debug.apk --generate-notes
